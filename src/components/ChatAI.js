@@ -1,55 +1,104 @@
-// components/ChatAI.js
+// components/ChatAI.js - Minimalist Version
 import React, { useState, useRef, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
-import { FaRobot, FaUser, FaPaperPlane, FaImage, FaHistory, FaLightbulb } from 'react-icons/fa';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { 
+  FaRobot, FaUser, FaPaperPlane, FaChevronLeft,
+  FaLeaf, FaSprayCan, FaSun, FaTint, FaBars, FaTimes
+} from 'react-icons/fa';
 import './ChatAI.css';
+
+const API_URL = "http://localhost:8000";
 
 const ChatAI = ({ chatHistory, addToChatHistory }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   
-  // Get disease from navigation state
+  // Get disease and analysis context from navigation state
   const diseaseFromState = location.state?.disease || 'Chili Disease';
+  const analysisFromState = location.state?.analysis;
   
   const [messages, setMessages] = useState(() => {
-    // Initialize messages based on disease
+    const welcomeMessage = analysisFromState ? 
+      `Hello! I'm your CHILI AI Assistant. I see you've detected **${diseaseFromState}** with ${Math.round(analysisFromState.confidence * 100)}% confidence. I'm here to help you understand this disease better and provide personalized treatment advice. What would you like to know first?` :
+      `Hello! I'm your CHILI AI Assistant. I'm here to help you with any questions about chili plant diseases. How can I assist you today?`;
+    
     return [
       { 
         id: 1, 
         sender: 'ai', 
-        text: `Hello! I'm CHILI AI Assistant. I see you've detected ${diseaseFromState}. I'm here to help you with detailed information about this disease and how to treat it. What would you like to know?`, 
-        time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) 
+        text: welcomeMessage, 
+        time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+        type: 'welcome'
       }
     ];
   });
   
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const messagesEndRef = useRef(null);
+  const [isConnected, setIsConnected] = useState(true);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   
-  // Dynamic quick questions based on disease
-  const quickQuestions = [
-    `How to treat ${diseaseFromState}?`,
-    `Best fungicide for ${diseaseFromState}?`,
-    `How to prevent ${diseaseFromState} spread?`,
-    `Symptoms of ${diseaseFromState}?`
+  const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
+
+  // Quick questions based on context
+  const quickQuestions = analysisFromState ? [
+    `What are the specific symptoms of ${diseaseFromState}?`,
+    `What's the best immediate treatment for ${diseaseFromState}?`,
+    `How can I prevent ${diseaseFromState} from spreading?`,
+    `Are there organic treatments for ${diseaseFromState}?`
+  ] : [
+    `How do I identify common chili diseases?`,
+    `What causes yellow spots on chili leaves?`,
+    `Best practices for chili plant care?`,
+    `How to prevent fungal infections in chili?`
   ];
 
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
+  useEffect(() => {
+    checkConnection();
+  }, []);
+
+  // Auto-resize textarea
+  useEffect(() => {
+    const ta = inputRef.current;
+    if (ta) {
+      ta.style.height = 'auto';
+      const newHeight = Math.min(ta.scrollHeight, 200);
+      ta.style.height = newHeight + 'px';
+    }
+  }, [inputText]);
+
+  const checkConnection = async () => {
+    try {
+      const response = await fetch(`${API_URL}/health`);
+      if (response.ok) {
+        setIsConnected(true);
+      } else {
+        setIsConnected(false);
+      }
+    } catch (error) {
+      console.error('Backend connection error:', error);
+      setIsConnected(false);
+    }
+  };
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (!inputText.trim()) return;
     
     const userMessage = {
       id: messages.length + 1,
       sender: 'user',
       text: inputText,
-      time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+      time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      type: 'question'
     };
     
     setMessages(prev => [...prev, userMessage]);
@@ -57,40 +106,83 @@ const ChatAI = ({ chatHistory, addToChatHistory }) => {
     setIsTyping(true);
     
     // Save to chat history
-    addToChatHistory({
-      question: inputText,
-      disease: diseaseFromState,
-      time: userMessage.time,
-      date: new Date().toLocaleDateString()
-    });
+    if (addToChatHistory) {
+      addToChatHistory({
+        question: inputText,
+        disease: diseaseFromState,
+        time: userMessage.time,
+        date: new Date().toLocaleDateString()
+      });
+    }
     
-    // Simulate AI response after delay
-    setTimeout(() => {
-      const aiResponses = [
-        `${diseaseFromState} can be treated with fungicides or bactericides depending on the type. Apply according to the recommended schedule until the infection clears.`,
-        `For chili plants affected by ${diseaseFromState}, I recommend using appropriate fungicides or bactericides. Always follow the manufacturer's instructions carefully.`,
-        `To prevent ${diseaseFromState} spread: 1) Remove infected plant parts 2) Improve air circulation 3) Avoid overhead watering 4) Practice crop rotation.`,
-        `${diseaseFromState} typically appears when conditions favor the pathogen. Monitor environmental factors like humidity, temperature, and moisture levels.`,
-        `I recommend consulting with local agricultural experts who can provide specific treatment advice for ${diseaseFromState} in your region.`,
-        `Early detection and treatment are key to managing ${diseaseFromState}. Continue monitoring your plants daily for any changes.`
+    try {
+      const response = await fetch(`${API_URL}/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          message: inputText,
+          context: JSON.stringify({
+            disease: diseaseFromState,
+            confidence: analysisFromState?.confidence || 0,
+            plant_part: analysisFromState?.type || 'unknown'
+          })
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      
+      const aiMessage = {
+        id: messages.length + 2,
+        sender: 'ai',
+        text: data.reply || "I'm here to help! Could you rephrase your question?",
+        time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+        type: 'answer'
+      };
+      
+      setMessages(prev => [...prev, aiMessage]);
+    } catch (error) {
+      console.error('Error calling AI:', error);
+      
+      // Fallback responses
+      const fallbackResponses = analysisFromState ? [
+        `Based on your detection of ${diseaseFromState}, I recommend immediate treatment with appropriate fungicides. Remove affected leaves and improve air circulation.`,
+        `For ${diseaseFromState}, ensure proper watering practices and consider using organic treatments like neem oil or baking soda solutions.`,
+        `${diseaseFromState} often spreads in humid conditions. Reduce humidity around plants and avoid overhead watering.`
+      ] : [
+        `For chili diseases, proper identification is key. Look for specific patterns on leaves and fruits.`,
+        `Maintain good garden hygiene, proper spacing, and regular inspection to prevent diseases.`,
+        `Most chili diseases respond well to early treatment. Remove affected parts and apply appropriate treatments.`
       ];
       
-      const randomResponse = aiResponses[Math.floor(Math.random() * aiResponses.length)];
+      const randomResponse = fallbackResponses[Math.floor(Math.random() * fallbackResponses.length)];
       
       const aiMessage = {
         id: messages.length + 2,
         sender: 'ai',
         text: randomResponse,
-        time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+        time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+        type: 'answer'
       };
       
       setMessages(prev => [...prev, aiMessage]);
+    } finally {
       setIsTyping(false);
-    }, 1500);
+    }
   };
 
   const handleQuickQuestion = (question) => {
     setInputText(question);
+    setTimeout(() => {
+      if (inputRef.current) {
+        inputRef.current.focus();
+      }
+    }, 100);
   };
 
   const handleKeyPress = (e) => {
@@ -100,189 +192,147 @@ const ChatAI = ({ chatHistory, addToChatHistory }) => {
     }
   };
 
-  const handleUploadImage = () => {
-    alert("Image upload feature would open file picker. For demo, please type your question.");
+  const clearChat = () => {
+    if (window.confirm('Clear chat history?')) {
+      setMessages([messages[0]]); // Keep only welcome message
+    }
+  };
+
+  const handleGoBack = () => {
+    if (analysisFromState) {
+      navigate('/detection');
+    } else {
+      navigate('/');
+    }
   };
 
   return (
-    <div className="chat-ai">
+    <div className="chat-ai minimal">
+      {/* Header - Minimal */}
       <div className="chat-header">
+        <button className="back-button" onClick={handleGoBack}>
+          <FaChevronLeft />
+        </button>
+        
+        
         <div className="chat-title">
-          <FaRobot className="chat-icon" />
+          <FaRobot className="title-icon" />
           <div>
-            <h2>CHILI AI Assistant</h2>
-            <p>Ask about {diseaseFromState}</p>
+            <h2>CHILI AI</h2>
+            <p className="context-info">
+              {analysisFromState ? 
+                `Discussing: ${diseaseFromState}` : 
+                'Chili Plant Assistant'}
+            </p>
           </div>
         </div>
-        <div className="chat-stats">
-          <div className="stat">
-            <span className="stat-value">{chatHistory.length}</span>
-            <span className="stat-label">Questions Asked</span>
-          </div>
-          <div className="stat">
-            <span className="stat-value">24h</span>
-            <span className="stat-label">Response Time</span>
-          </div>
-        </div>
+        
+        <button 
+          className="menu-button" 
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+        >
+          {isMenuOpen ? <FaTimes /> : <FaBars />}
+        </button>
       </div>
 
-      <div className="chat-container">
-        <div className="chat-sidebar">
-          <div className="sidebar-section">
-            <h3>Quick Questions</h3>
-            <div className="quick-questions">
-              {quickQuestions.map((question, index) => (
-                <button 
-                  key={index} 
-                  className="quick-question"
-                  onClick={() => handleQuickQuestion(question)}
-                >
-                  {question}
-                </button>
-              ))}
-            </div>
-          </div>
-          
-          <div className="sidebar-section">
-            <h3>Chat History</h3>
-            <div className="history-list">
-              {chatHistory.length > 0 ? (
-                chatHistory.slice(0, 5).map((chat, index) => (
-                  <div className="history-item" key={index}>
-                    <div className="history-question">{chat.question.substring(0, 30)}...</div>
-                    <div className="history-time">{chat.time}</div>
-                  </div>
-                ))
-              ) : (
-                <p className="no-history">No chat history yet</p>
-              )}
-            </div>
-          </div>
-          
-          <div className="sidebar-section">
-            <h3>Tips for Best Results</h3>
-            <div className="tips-list">
-              <div className="tip-item">
-                <FaLightbulb />
-                <span>Be specific about symptoms</span>
-              </div>
-              <div className="tip-item">
-                <FaLightbulb />
-                <span>Include plant age and conditions</span>
-              </div>
-              <div className="tip-item">
-                <FaLightbulb />
-                <span>Mention previous treatments</span>
-              </div>
-              <div className="tip-item">
-                <FaLightbulb />
-                <span>Ask about prevention methods</span>
-              </div>
-            </div>
-          </div>
+      {/* Dropdown Menu */}
+      {isMenuOpen && (
+        <div className="dropdown-menu">
+          <button onClick={clearChat} className="menu-item">
+            Clear Chat
+          </button>
+          <button onClick={() => navigate('/')} className="menu-item">
+            New Analysis
+          </button>
+          <button onClick={() => navigate('/detection')} className="menu-item">
+            View Results
+          </button>
         </div>
+      )}
 
-        <div className="chat-main">
-          <div className="messages-container">
-            {messages.map((message) => (
-              <div 
-                key={message.id} 
-                className={`message ${message.sender === 'ai' ? 'ai-message' : 'user-message'}`}
+      {/* Messages Container */}
+      <div className="messages-container">
+        {messages.map((message) => (
+          <div 
+            key={message.id} 
+            className={`message ${message.sender === 'ai' ? 'ai-message' : 'user-message'}`}
+          >
+            <div className="message-avatar">
+              {message.sender === 'ai' ? <FaRobot /> : <FaUser />}
+            </div>
+            <div className="message-content">
+              <div className="message-text">
+                {message.text}
+              </div>
+              <div className="message-time">{message.time}</div>
+            </div>
+          </div>
+        ))}
+        
+        {isTyping && (
+          <div className="message ai-message">
+            <div className="message-avatar">
+              <FaRobot />
+            </div>
+            <div className="message-content">
+              <div className="typing-indicator">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+            </div>
+          </div>
+        )}
+        
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Quick Questions - Minimal */}
+      {/* {!isTyping && (
+        <div className="quick-questions-bar">
+          <div className="questions-scroll">
+            {quickQuestions.map((question, index) => (
+              <button 
+                key={index} 
+                className="quick-question-chip"
+                onClick={() => handleQuickQuestion(question)}
               >
-                <div className="message-avatar">
-                  {message.sender === 'ai' ? <FaRobot /> : <FaUser />}
-                </div>
-                <div className="message-content">
-                  <div className="message-text">
-                    {message.text.split('\n').map((line, i) => (
-                      <React.Fragment key={i}>
-                        {line}
-                        {i < message.text.split('\n').length - 1 && <br />}
-                      </React.Fragment>
-                    ))}
-                  </div>
-                  <div className="message-time">{message.time}</div>
-                </div>
-              </div>
+                {question}
+              </button>
             ))}
-            
-            {isTyping && (
-              <div className="message ai-message">
-                <div className="message-avatar">
-                  <FaRobot />
-                </div>
-                <div className="message-content">
-                  <div className="typing-indicator">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                  </div>
-                </div>
-              </div>
-            )}
-            
-            <div ref={messagesEndRef} />
           </div>
 
-          <div className="input-container">
-            <button className="input-action" onClick={handleUploadImage} title="Upload Image">
-              <FaImage />
-            </button>
-            <div className="input-wrapper">
-              <textarea
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                onKeyPress={handleKeyPress}
-                placeholder={`Ask about ${diseaseFromState}...`}
-                rows="1"
-              />
-              <div className="input-hint">
-                Press Enter to send • Shift+Enter for new line
-              </div>
+
+        </div>
+      )} */}
+
+      {/* Input Area - Minimal */}
+
+
+      <div className="input-container">
+        <div className="input-wrapper">
+          <textarea
+            ref={inputRef}
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            onKeyPress={handleKeyPress}
+            placeholder={`Ask about ${diseaseFromState}...`}
+            rows="1"
+          />
+          {!isConnected && (
+            <div className="connection-status">
+              Offline Mode
             </div>
-            <button 
-              className="send-button" 
-              onClick={handleSendMessage}
-              disabled={!inputText.trim()}
-            >
-              <FaPaperPlane />
-            </button>
-          </div>
-
-          <div className="suggestions">
-            <h4>Suggested Topics:</h4>
-            <div className="suggestion-tags">
-              <span className="tag" onClick={() => handleQuickQuestion(`How to identify ${diseaseFromState}?`)}>Identify {diseaseFromState}</span>
-              <span className="tag" onClick={() => handleQuickQuestion(`Organic treatment for ${diseaseFromState}?`)}>Organic Treatment</span>
-              <span className="tag" onClick={() => handleQuickQuestion(`When to harvest after treating ${diseaseFromState}?`)}>Harvest Timing</span>
-              <span className="tag" onClick={() => handleQuickQuestion(`Prevent ${diseaseFromState} in future?`)}>Prevention</span>
-            </div>
-          </div>
+          )}
         </div>
-      </div>
-
-      <div className="chat-features">
-        <div className="feature-card">
-          <div className="feature-icon">
-            <FaImage />
-          </div>
-          <h4>Photo Analysis</h4>
-          <p>Upload images for instant disease diagnosis</p>
-        </div>
-        <div className="feature-card">
-          <div className="feature-icon">
-            <FaHistory />
-          </div>
-          <h4>Chat History</h4>
-          <p>Access previous conversations and recommendations</p>
-        </div>
-        <div className="feature-card">
-          <div className="feature-icon">
-            <FaLightbulb />
-          </div>
-          <h4>Expert Tips</h4>
-          <p>Get personalized growing advice for your plants</p>
-        </div>
+        
+        <button 
+          className="send-button" 
+          onClick={handleSendMessage}
+          disabled={!inputText.trim() || isTyping}
+        >
+          <FaPaperPlane />
+        </button>
       </div>
     </div>
   );
