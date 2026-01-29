@@ -1,0 +1,213 @@
+/* DetectionResult.css */
+.detection-result {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.image-detection-section {
+  margin: 20px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.image-container {
+  position: relative;
+  width: 100%;
+  max-height: 500px;
+  overflow: hidden;
+}
+
+.detected-image {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.bounding-box {
+  position: absolute;
+  border: 3px solid #ff4444;
+  background-color: rgba(255, 68, 68, 0.1);
+  pointer-events: none;
+}
+
+.disease-info-card {
+  background: white;
+  border-radius: 10px;
+  padding: 25px;
+  margin: 25px 0;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.disease-header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.disease-icon {
+  font-size: 2.5rem;
+  color: #4CAF50;
+}
+
+.disease-details h3 {
+  margin: 0;
+  color: #333;
+  font-size: 1.8rem;
+}
+
+.disease-type {
+  color: #666;
+  margin: 5px 0 0 0;
+}
+
+.confidence-badge {
+  background: #4CAF50;
+  color: white;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-weight: bold;
+  margin-left: auto;
+}
+
+.section {
+  margin: 25px 0;
+}
+
+.section h4 {
+  color: #2c3e50;
+  margin-bottom: 15px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eee;
+}
+
+.causes-list {
+  list-style: none;
+  padding: 0;
+}
+
+.causes-list li {
+  padding: 10px 15px;
+  margin: 8px 0;
+  background: #f8f9fa;
+  border-left: 4px solid #4CAF50;
+  border-radius: 4px;
+}
+
+.solutions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 15px;
+  margin-top: 15px;
+}
+
+.solution-card {
+  background: #f8f9fa;
+  padding: 15px;
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.solution-icon {
+  color: #4CAF50;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.treatment-timeline {
+  margin-top: 20px;
+}
+
+.timeline-item {
+  display: flex;
+  align-items: flex-start;
+  margin: 20px 0;
+  padding-bottom: 20px;
+  border-bottom: 1px dashed #ddd;
+}
+
+.timeline-item:last-child {
+  border-bottom: none;
+}
+
+.week-circle {
+  width: 40px;
+  height: 40px;
+  background: #4CAF50;
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  flex-shrink: 0;
+  margin-right: 15px;
+}
+
+.timeline-content h5 {
+  margin: 0 0 5px 0;
+  color: #333;
+}
+
+.timeline-content p {
+  margin: 0;
+  color: #666;
+}
+
+.navigation-buttons {
+  display: flex;
+  gap: 15px;
+  margin-top: 30px;
+  justify-content: center;
+}
+
+.btn {
+  padding: 12px 24px;
+  border-radius: 8px;
+  border: none;
+  font-size: 1rem;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  text-align: center;
+  transition: all 0.3s;
+}
+
+.btn.primary {
+  background: #4CAF50;
+  color: white;
+}
+
+.btn.secondary {
+  background: #6c757d;
+  color: white;
+}
+
+.btn:hover {
+  opacity: 0.9;
+  transform: translateY(-2px);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+}
+
+.empty-icon {
+  font-size: 4rem;
+  color: #ddd;
+  margin-bottom: 20px;
+}
+
+.raw-advice {
+  background: #f8f9fa;
+  padding: 20px;
+  border-radius: 8px;
+  line-height: 1.6;
+}
