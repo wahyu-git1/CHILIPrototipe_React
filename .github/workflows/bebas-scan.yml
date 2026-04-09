@@ -1,0 +1,51 @@
+name: BEBAS Cloud Scan
+on: [push, pull_request]
+
+jobs:
+  bebas_security_scan:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    - name: Run Engine & Format Data
+      run: |
+        ISSUES=$(grep -rnE "(API_KEY|password)\s*=" . || true)
+        if [ -n "$ISSUES" ]; then
+          echo "total_critical=1" >> $GITHUB_ENV
+          echo "blocked=true" >> $GITHUB_ENV
+          echo "max_severity=critical" >> $GITHUB_ENV
+          echo "EXIT_CODE=1" >> $GITHUB_ENV
+        else
+          echo "total_critical=0" >> $GITHUB_ENV
+          echo "blocked=false" >> $GITHUB_ENV
+          echo "max_severity=none" >> $GITHUB_ENV
+          echo "EXIT_CODE=0" >> $GITHUB_ENV
+        fi
+        echo "total_warning=0" >> $GITHUB_ENV
+        echo "total_info=0" >> $GITHUB_ENV
+
+    - name: Kirim Laporan ke API Laravel BEBAS
+      if: always() 
+      run: |
+        PR_NUMBER="${{ github.event.pull_request.number }}"
+        if [ -z "$PR_NUMBER" ]; then PR_NUMBER="null"; fi
+
+        curl -X POST https://cf95-210-57-215-126.ngrok-free.app/api/cicd/scans \
+        -H "Content-Type: application/json" \
+        -H "Accept: application/json" \
+        -d "{
+          \"project_token\": \"bebas_11Zi9QQhQ6WQUVsv5wyCFcgy\",
+          \"repository\": \"${{ github.repository }}\",
+          \"branch\": \"${{ github.ref_name }}\",
+          \"commit_hash\": \"${{ github.sha }}\",
+          \"source\": \"github_action\",
+          \"pr_number\": $PR_NUMBER,
+          \"total_critical\": ${{ env.total_critical }},
+          \"total_warning\": ${{ env.total_warning }},
+          \"total_info\": ${{ env.total_info }},
+          \"max_severity\": \"${{ env.max_severity }}\",
+          \"blocked\": ${{ env.blocked }}
+        }"
+
+    - name: Fail CI Pipeline jika ada Critical Issue
+      if: always()
+      run: exit ${{ env.EXIT_CODE }}
